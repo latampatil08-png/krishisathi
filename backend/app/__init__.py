@@ -1,0 +1,1 @@
+"""KrishiSathi API application package."""

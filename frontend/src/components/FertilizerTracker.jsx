@@ -1,0 +1,23 @@
+import { useEffect, useState } from 'react';
+import { listFarmers, saveFarmer, saveRecord } from '../api/fertilizer.js';
+
+const initial = { farmer_id:'', crop_name:'', land_area:'', land_unit:'acre', fertilizer_name:'', fertilizer_type:'', quantity:'', quantity_unit:'kg', price_per_unit:'', application_date:new Date().toISOString().slice(0,10), notes:'' };
+
+export default function FertilizerTracker({ t, onSaved }) {
+  const [farmers, setFarmers] = useState([]); const [farmer, setFarmer] = useState({ name:'', farmer_code:'', village:'', district:'' });
+  const [form, setForm] = useState(initial); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  const load = async () => { try { const result = await listFarmers(); setFarmers(result.farmers); } catch (e) { setError(e.message); } };
+  useEffect(() => { load(); }, []);
+  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  async function addFarmer(event) { event.preventDefault(); setBusy(true); setError(''); try { const result = await saveFarmer(farmer); await load(); setForm((current) => ({ ...current, farmer_id:result.farmer.id })); setFarmer({ name:'', farmer_code:'', village:'', district:'' }); setMessage(t.saved); } catch (e) { setError(e.message); } finally { setBusy(false); } }
+  async function addRecord(event) { event.preventDefault(); setBusy(true); setError(''); setMessage(''); try { await saveRecord({ ...form, land_area:Number(form.land_area), quantity:Number(form.quantity), price_per_unit:Number(form.price_per_unit) }); setMessage(t.saved); setForm({ ...initial, farmer_id:form.farmer_id }); onSaved?.(); } catch (e) { setError(e.message); } finally { setBusy(false); } }
+  const money = Number(form.quantity || 0) * Number(form.price_per_unit || 0);
+  return <section className="data-page"><h2>{t.navTracker}</h2>
+    <div className="data-grid"><form className="data-card data-form" onSubmit={addFarmer}><h3>{t.registerFarmer}</h3>{['name','farmer_code','village','district'].map((key) => <label key={key}>{t[key]}<input required={key !== 'farmer_code'} value={farmer[key]} onChange={(e) => setFarmer({ ...farmer, [key]:e.target.value })} /></label>)}<button className="send-button" disabled={busy}>{t.registerFarmer}</button></form>
+    <form className="data-card data-form" onSubmit={addRecord}><h3>{t.save}</h3><label>{t.farmer}<select required value={form.farmer_id} onChange={(e) => update('farmer_id',e.target.value)}><option value="">{t.allFarmers}</option>{farmers.map((f) => <option key={f.id} value={f.id}>{f.name} · {f.village}</option>)}</select></label>
+      <label>{t.crop}<input required maxLength="100" value={form.crop_name} onChange={(e)=>update('crop_name',e.target.value)} /></label><div className="form-row"><label>{t.landArea}<input required type="number" min="0.01" step="0.01" value={form.land_area} onChange={(e)=>update('land_area',e.target.value)} /></label><label>{t.landUnit}<select value={form.land_unit} onChange={(e)=>update('land_unit',e.target.value)}><option value="acre">{t.acre}</option><option value="hectare">{t.hectare}</option></select></label></div>
+      <label>{t.fertilizer}<input required value={form.fertilizer_name} onChange={(e)=>update('fertilizer_name',e.target.value)} /></label><label>{t.fertilizerType}<input required value={form.fertilizer_type} onChange={(e)=>update('fertilizer_type',e.target.value)} /></label>
+      <div className="form-row"><label>{t.quantity}<input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={(e)=>update('quantity',e.target.value)} /></label><label>{t.quantityUnit}<select value={form.quantity_unit} onChange={(e)=>update('quantity_unit',e.target.value)}>{['kg','litre','bag'].map((unit)=><option key={unit} value={unit}>{t[unit]}</option>)}</select></label></div>
+      <label>{t.price}<input required type="number" min="0" step="0.01" value={form.price_per_unit} onChange={(e)=>update('price_per_unit',e.target.value)} /></label><p className="expense-preview">{t.expense}: ₹{money.toFixed(2)}</p><label>{t.date}<input required type="date" value={form.application_date} onChange={(e)=>update('application_date',e.target.value)} /></label><label>{t.notes}<textarea maxLength="1000" value={form.notes} onChange={(e)=>update('notes',e.target.value)} /></label><button className="send-button" disabled={busy || farmers.length === 0}>{busy ? t.loading : t.save}</button></form></div>
+    {message && <p role="status" className="success-note">{message}</p>}{error && <p role="alert" className="chat-error">{error}</p>}{farmers.length === 0 && <p className="history-empty">{t.noFarmers}</p>}</section>;
+}
